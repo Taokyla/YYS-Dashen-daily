@@ -1,0 +1,27 @@
+x-common: &common
+  # 默认使用 GitHub Container Registry 发布的镜像；本地构建可用 docker-compose.build.yml 覆盖
+  image: ${IMAGE:-ghcr.io/asora1/yys-dashen-daily:latest}
+  volumes:
+    # 凭证、会话缓存和执行报告都保存在宿主机 ./config 目录
+    - ./config:/config
+  environment:
+    TZ: Asia/Shanghai
+    YYS_CONFIG: /config/config.json
+    # 定时模式可覆盖：YYS_RUN_TIME=00:10（北京时间）
+    # 或调试用间隔模式：YYS_INTERVAL_SECONDS=3600
+
+services:
+  # 一次性执行：docker compose run --rm yys-daily --check / --claim
+  yys-daily:
+    <<: *common
+    container_name: yys-daily
+    restart: "no"
+    command: ["--claim"]
+
+  # 常驻定时执行（每天北京时间 00:10）：docker compose --profile schedule up -d yys-daily-scheduler
+  yys-daily-scheduler:
+    <<: *common
+    container_name: yys-daily-scheduler
+    restart: unless-stopped
+    profiles: ["schedule"]
+    command: ["--schedule"]

@@ -16,3 +16,7 @@ config.*.json
 logs/
 VALIDATION*.txt
 *.har.json
+
+# Docker 本地凭证目录（仅保留占位文件，切勿提交 config.json / session cookies）
+config/*
+!config/.gitkeep
