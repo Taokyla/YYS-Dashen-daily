@@ -61,9 +61,9 @@ case "$MODE" in
     schedule_loop
     ;;
   --init)
-    # --init 不覆盖已有文件；空白配置已由 ensure_config 生成时无需重复执行
+    # 空白配置已由 ensure_config 生成时无需重复执行；已存在时也不当作错误
     if [ "$CONFIG_CREATED" = 0 ]; then
-      run_py --init
+      echo "配置文件已存在，未覆盖：$CONFIG_FILE"
     fi
     ;;
   --check|--claim)

@@ -54,7 +54,30 @@ environment:
 10 0 * * * cd /opt/yys-daily && docker compose run --rm yys-daily --claim >> /opt/yys-daily/cron.log 2>&1
 ```
 
-## 四、本地构建（不依赖 GHCR）
+## 四、权限问题排查（如 iStoreOS / OpenWrt 只有 root 用户）
+
+出现 `无法访问配置目录或获取运行锁，请检查文件权限` 或 `无法保存执行报告` 时，通常是容器默认以非 root（UID/GID 1000）运行，无法读写 root 属主的 `./config`。两种解决方式任选其一：
+
+**方式 A：以 root 身份运行容器（最简单，适合只有 root 的路由器）**
+
+在 `docker-compose.yml` 同目录创建 `.env`：
+
+```dotenv
+YYS_UID=0
+YYS_GID=0
+```
+
+然后重新执行 `docker compose run --rm yys-daily --check`，无需重建镜像。也可以临时验证：`docker compose run --rm --user 0:0 yys-daily --check`。
+
+**方式 B：保持非 root，把配置目录交给 UID 1000**
+
+```bash
+chown -R 1000:1000 ./config
+chmod 700 ./config
+chmod 600 ./config/config.json
+```
+
+## 五、本地构建（不依赖 GHCR）
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.build.yml build
@@ -70,11 +93,11 @@ PUID=$(id -u) PGID=$(id -g) docker compose -f docker-compose.yml -f docker-compo
 等价的纯 `docker run` 用法：
 
 ```bash
-docker run --rm -v "$(pwd)/config:/config" -e TZ=Asia/Shanghai \
+docker run --rm --user "$(id -u):$(id -g)" -v "$(pwd)/config:/config" -e TZ=Asia/Shanghai \
   ghcr.io/asora1/yys-dashen-daily:latest --check
 ```
 
-## 五、入口参数与环境变量
+## 六、入口参数与环境变量
 
 | 参数 | 说明 |
 | --- | --- |
@@ -91,9 +114,10 @@ docker run --rm -v "$(pwd)/config:/config" -e TZ=Asia/Shanghai \
 | `YYS_INTERVAL_SECONDS` | 空 | 间隔秒数，设置后按间隔执行 |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
 | `IMAGE` | `ghcr.io/asora1/yys-dashen-daily:latest` | Compose 使用的镜像 |
+| `YYS_UID` / `YYS_GID` | `1000` / `1000` | Compose 中容器的运行 UID/GID；root-only 主机设为 `0` / `0` |
 
-## 六、安全提示
+## 七、安全提示
 
 - 镜像只复制 `yys_daily.py` 与入口脚本，`config/`、`.git`、报告与会话文件均被 `.dockerignore` 排除，**凭证不会进入镜像层**。
-- 容器以非 root 用户 `yysbot`（UID/GID 1000，可构建时通过 `PUID`/`PGID` 调整）运行，UMask 由脚本保证配置与会话文件为 `600`。
+- 容器默认以非 root 用户 `yysbot`（UID/GID 1000，可构建时通过 `PUID`/`PGID` 调整，运行时可通过 `YYS_UID`/`YYS_GID` 覆盖）运行，脚本生成的配置与会话文件权限为 `600`。
 - 不要把 `config/config.json`、`config.session.cookies` 上传到公开仓库或分享给他人；`.gitignore` 已忽略 `config/` 下除 `.gitkeep` 外的全部文件。
